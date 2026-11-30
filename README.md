@@ -85,8 +85,8 @@ Entry functions executed in the Apps Script editor (or via `clasp run` when conf
 - `mpWechatDataUpdate` — import daily WeChat MP files into spreadsheet `微信公众号数据`
 - `testAllAIServices` — verify Gemini, DeepSeek, OpenCode, and Groq connectivity
 - `processNewsFeedGroup1` to `processNewsFeedGroup4` — run RSS news collection and AI filtering by feed group
-- `triggerNewsTtsColab` — incrementally synthesize pending `text/*.txt` articles into `audio/*.mp3` via Colab L4 GPU with time-budgeted auto-handoff across chunks
-- `testNewsTtsColabSingle` — single-article end-to-end Colab L4 synthesis smoke test (auto-handoff disabled)
+- `triggerNewsTtsColab` — incrementally synthesize pending `text/*.txt` articles into `audio/*.mp3` via Colab GPU (`L4` preferred, automatic fallback to `T4`) with time-budgeted auto-handoff across chunks
+- `testNewsTtsColabSingle` — single-article end-to-end Colab GPU (`L4` → `T4` fallback) synthesis smoke test (auto-handoff disabled)
 - `testColabDoorbellProtocol` — GitHub-free CPU (`NONE`) protocol smoke test generating a 1-second silent MP3 callback
 - `checkColabCcuBalance` — inspect Colab CCU balance and available accelerators
 - `doPost` — Web App gatekeeper callback endpoint invoked by Colab (not executed manually)

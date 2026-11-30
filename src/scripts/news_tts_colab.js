@@ -13,10 +13,13 @@ const NEWS_TTS_COLAB_CONFIG = {
   textFolderPath: 'app_data/news_feed/text',
   audioFolderPath: 'app_data/news_feed/audio',
   accelerator: 'L4', // 'L4' (支持原生 bf16) 或 'T4'
+  fallbackAccelerators: ['T4'],
+  assignRetriesPerAccelerator: 2,
+  assignRetryDelayMs: 5000,
   rawBaseUrl: 'https://raw.githubusercontent.com/greenzorro/google-apps-scripts/main/colab',
   maxArticlesPerRun: 60,
   maxWallSeconds: 780,
-  maxChainDepth: 10,
+  maxChainDepth: 16,
   batchSize: 3,
   speed: 1.1, // 语速倍率（1.0 为默认；通过 ffmpeg atempo 无变调调节并前置在增益限幅之前）
   volumeDb: 14, // 静态前级增益（dB），配合限幅器将响度稳定至约 -15 LUFS
@@ -25,6 +28,18 @@ const NEWS_TTS_COLAB_CONFIG = {
 };
 
 const NewsTtsColab = {
+
+  /**
+   * 输出带完整结构化详情的事件日志（避免 Utils.logAction 丢失非标准字段）
+   * @param {string} action
+   * @param {Object=} details
+   */
+  logEvent: function(action, details) {
+    const suffix = details !== undefined ? ` ${JSON.stringify(details)}` : '';
+    const message = `--> ${action}${suffix}`;
+    Logger.log(message);
+    console.log(message);
+  },
 
   /**
    * 读取并校验必需的脚本属性
@@ -147,16 +162,16 @@ const NewsTtsColab = {
   },
 
   /**
-   * 通过纯 HTTP 分配 Colab 实例（传入 'NONE' 时申请零显卡消耗的 CPU 实例）
+   * 单次尝试分配指定加速器的 Colab 实例（传入 'NONE' 时申请零显卡消耗的 CPU 实例）
    * @param {string} accessToken
-   * @param {string=} accelerator
-   * @returns {{endpoint: string, proxyUrl: string, proxyToken: string}}
+   * @param {string=} targetAcc
+   * @returns {{endpoint: string, proxyUrl: string, proxyToken: string, accelerator: string}}
    */
-  assignRuntime: function(accessToken, accelerator) {
+  _assignSingleRuntime: function(accessToken, targetAcc) {
     const nbh = encodeURIComponent(this.buildNotebookHash());
-    const targetAcc = accelerator || NEWS_TTS_COLAB_CONFIG.accelerator;
-    const gpuQuery = targetAcc && targetAcc !== 'NONE'
-      ? `&variant=GPU&accelerator=${encodeURIComponent(targetAcc)}`
+    const resolvedAcc = targetAcc || 'NONE';
+    const gpuQuery = resolvedAcc !== 'NONE'
+      ? `&variant=GPU&accelerator=${encodeURIComponent(resolvedAcc)}`
       : '';
     const assignUrl = `https://colab.research.google.com/tun/m/assign?nbh=${nbh}${gpuQuery}&authuser=0`;
     const authHeaders = { 'Authorization': `Bearer ${accessToken}` };
@@ -181,8 +196,59 @@ const NewsTtsColab = {
     return {
       endpoint: postRes.endpoint,
       proxyUrl: postRes.runtimeProxyInfo.url.replace(/\/+$/, ''),
-      proxyToken: postRes.runtimeProxyInfo.token
+      proxyToken: postRes.runtimeProxyInfo.token,
+      accelerator: resolvedAcc
     };
+  },
+
+  /**
+   * 通过纯 HTTP 分配 Colab 实例（支持短重试及 L4 -> T4 自动降级；'NONE' 不降级）
+   * @param {string} accessToken
+   * @param {string=} accelerator
+   * @returns {{endpoint: string, proxyUrl: string, proxyToken: string, accelerator: string}}
+   */
+  assignRuntime: function(accessToken, accelerator) {
+    const primaryAcc = accelerator || NEWS_TTS_COLAB_CONFIG.accelerator;
+    let candidates;
+    if (primaryAcc === 'NONE') {
+      candidates = ['NONE'];
+    } else {
+      const rawList = [primaryAcc].concat(NEWS_TTS_COLAB_CONFIG.fallbackAccelerators || []);
+      candidates = [];
+      rawList.forEach(acc => {
+        if (acc && candidates.indexOf(acc) === -1) {
+          candidates.push(acc);
+        }
+      });
+    }
+
+    const maxAttempts = Math.max(1, NEWS_TTS_COLAB_CONFIG.assignRetriesPerAccelerator || 1);
+    const retryDelayMs = Math.max(0, NEWS_TTS_COLAB_CONFIG.assignRetryDelayMs || 0);
+    const errors = [];
+
+    for (let cIdx = 0; cIdx < candidates.length; cIdx++) {
+      const candidateAcc = candidates[cIdx];
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+          return this._assignSingleRuntime(accessToken, candidateAcc);
+        } catch (err) {
+          const errMsg = String((err && err.message) || err).substring(0, 240);
+          errors.push(`${candidateAcc}#${attempt}: ${errMsg}`);
+          this.logEvent('Colab实例分配失败', {
+            accelerator: candidateAcc,
+            attempt: attempt,
+            maxAttempts: maxAttempts,
+            error: errMsg
+          });
+          const isLastOverall = cIdx === candidates.length - 1 && attempt === maxAttempts;
+          if (!isLastOverall && retryDelayMs > 0) {
+            Utilities.sleep(retryDelayMs);
+          }
+        }
+      }
+    }
+
+    throw new Error('Colab 实例分配失败（已尝试 ' + candidates.join(' -> ') + '）: ' + errors.join(' | '));
   },
 
   /**
@@ -380,9 +446,10 @@ const NewsTtsColab = {
       const jobPayload = buildPayloadFn(jobId, callbackToken, creds.webappUrl);
       const itemCount = Array.isArray(jobPayload.items) ? jobPayload.items.length : 1;
 
-      Utils.logAction('已分配Colab实例', {
+      this.logEvent('已分配Colab实例', {
         endpoint: runtime.endpoint,
-        accelerator: accelerator,
+        accelerator: runtime.accelerator,
+        requested: accelerator,
         items: itemCount
       });
 
@@ -409,9 +476,9 @@ const NewsTtsColab = {
       );
       this.startKernel(runtime.proxyUrl, runtime.proxyToken);
 
-      const msg = `已点火启动 Colab (${runtime.endpoint})，任务数 ${itemCount}`;
+      const msg = `已点火启动 Colab (${runtime.endpoint}, ${runtime.accelerator})，任务数 ${itemCount}`;
       Utils.logEnd(taskName, { count: itemCount, message: msg });
-      return { triggered: true, jobId: jobId, endpoint: runtime.endpoint, pending: itemCount };
+      return { triggered: true, jobId: jobId, endpoint: runtime.endpoint, accelerator: runtime.accelerator, pending: itemCount };
     } catch (error) {
       if (runtime && runtime.endpoint) {
         try {
@@ -439,7 +506,7 @@ const NewsTtsColab = {
     if (items.length === 0) {
       Utils.logStart(taskName);
       const msg = '所有新闻均已有对应音频，本次无需唤醒 Colab';
-      Utils.logAction('跳过Colab唤醒', { reason: msg });
+      this.logEvent('跳过Colab唤醒', { reason: msg });
       Utils.logEnd(taskName, { count: 0, message: msg });
       return { triggered: false, pending: 0 };
     }
@@ -549,7 +616,7 @@ const NewsTtsColab = {
 
       if (payload.action === 'upload_batch') {
         const saved = this.saveAudioBatch(payload.files);
-        Utils.logAction('接收Colab音频批次', { jobId: jobId, saved: saved });
+        this.logEvent('接收Colab音频批次', { jobId: jobId, saved: saved });
         return jsonOut({ ok: true, saved: saved });
       }
 
@@ -569,7 +636,7 @@ const NewsTtsColab = {
         let chained = false;
         if (payload.action === 'complete') {
           const summary = payload.summary || {};
-          Utils.logAction('ColabTTS合成完成', Object.assign({ jobId: jobId, unassigned: unassigned }, summary));
+          this.logEvent('ColabTTS合成完成', Object.assign({ jobId: jobId, unassigned: unassigned }, summary));
 
           const nextDepth = (jobState.chainDepth || 0) + 1;
           if (summary.stopped_early && jobState.autoContinue && nextDepth <= NEWS_TTS_COLAB_CONFIG.maxChainDepth) {
@@ -620,7 +687,7 @@ function testColabDoorbellProtocol() {
  */
 function checkColabCcuBalance() {
   const info = NewsTtsColab.getCcuInfo();
-  Utils.logAction('Colab CCU 余额查询', info);
+  NewsTtsColab.logEvent('Colab CCU 余额查询', info);
   return info;
 }
 

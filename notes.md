@@ -225,12 +225,13 @@ GAS 同一项目中的所有 `.js` 文件共享全局作用域。按能力拆分
   - Colab 容器内不挂载 Google Drive、不持有任何网盘凭证；输入文本由 GAS 点火时通过 JSON 随任务下发，输出音频只能携带 `CacheService` 签发的 2 小时一次性随机 Token（`TTS_JOB_<jobId>`，`cacheTtlSeconds: 7200`）向 `doPost(e)` 回传，由 GAS 校验后写入硬编码目录 `app_data/news_feed/audio/`（强制 `.mp3` 扩展名并用 `Utils.safeFileName(..., 100)` 清洗文件名）。
 - **纯 HTTP 借壳点火协议（0 WebSocket）**：
   1. `getAccessToken()` 用 `COLAB_REFRESH_TOKEN` 换取短期 `access_token`；
-  2. `assignRuntime()` 对 `https://colab.research.google.com/tun/m/assign` 先 `GET` 获取 `X-Goog-Colab-Token`（剥离 XSSI 前缀 `)]}'\n`），再 `POST` 分配实例（默认 `accelerator: 'L4'` 支持原生 `bf16`；支持 `'T4'` 或 CPU 测试 `'NONE'`），拿到 `endpoint`、`proxyUrl` 与 `proxyToken`；
+  2. `assignRuntime()` 对 `https://colab.research.google.com/tun/m/assign` 先 `GET` 获取 `X-Goog-Colab-Token`（剥离 XSSI 前缀 `)]}'\n`），再 `POST` 分配实例（默认优先 `accelerator: 'L4'` 并做短重试 `assignRetriesPerAccelerator: 2` / `assignRetryDelayMs: 5000`，分配失败时自动降级至 `fallbackAccelerators: ['T4']`；CPU 冒烟测试 `'NONE'` 不降级），拿到 `endpoint`、`proxyUrl`、`proxyToken` 与实际 `accelerator`；
   3. `putRemoteTextFile()` 利用 `<proxyUrl>/api/contents/` 挂载于 Linux 根目录 `/` 的特性，先后写入 `/content/tts_job.json` 与 `/root/.ipython/profile_default/startup/00_tts.py`；
   4. `startKernel()` 调用 `POST <proxyUrl>/api/kernels`（`{"name": "python3", "path": "content"}`）拉起内核，触发 IPython 启动钩子下载 `tts_worker.py` 并以 `start_new_session=True` 派生独立后台进程，GAS 随即结束退出；若点火任一步异常，GAS 立即调用 `unassignRuntime()` 退租并清缓存。
 - **时间预算与 `doPost` 自动接力**：
   - Colab 对无浏览器/无 WebSocket 附着的纯 HTTP 后端实例会在约 18–21 分钟触发空闲回收。为此 `tts_worker.py` 在每篇起跑前检查总运行时长 `TTS_BOOT_TS` 是否达到 `max_wall_seconds`（默认 `780` 秒 / 13 分钟），达到预算即主动停止并上报 `stopped_early: true`。
-  - `doPost(e)` 在收到 `complete` 或 `error` 时销毁缓存条目并调用 `GET` + `POST /tun/m/unassign/<endpoint>` 退租实例；若 `complete` 携带 `stopped_early: true` 且启用 `autoContinue`（`triggerNewsTtsColab` 开启，单篇冒烟关闭），在未超过 `maxChainDepth: 10` 防护上限时自动调用 `triggerSynthesis()` 拉起下一台实例接续剩余篇目。
+  - `doPost(e)` 在收到 `complete` 或 `error` 时销毁缓存条目并调用 `GET` + `POST /tun/m/unassign/<endpoint>` 退租实例；若 `complete` 携带 `stopped_early: true` 且启用 `autoContinue`（`triggerNewsTtsColab` 开启，单篇冒烟关闭），在未超过 `maxChainDepth: 16` 防护上限时自动调用 `triggerSynthesis()` 拉起下一台实例接续剩余篇目。
+- **结构化事件日志**：`NewsTtsColab.logEvent(action, details)` 直接序列化完整 JSON 详情并写入 `Logger.log` 与 `console.log`（不经过仅展开 `subject/title/name` 的 `Utils.logAction`），确保实例分配/降级失败、批次落盘与 `summary` 指标完整落入 Cloud Logging。
 - **Colab 无状态 Worker（`colab/tts_worker.py` + `colab/ref_serena.wav`）**：
   - 自动从 `rawBaseUrl` 拉取静态 7 秒冷静中性参考音频 `ref_serena.wav`（`328 KB`），浅克隆 `index-tts/index-tts` 并用 `uv` 建立 Python 3.11 独立虚拟环境 `/content/venv_idx`（规避 Colab 默认 Python 3.13 兼容冲突），从 Hugging Face 拉取 `IndexTeam/IndexTTS-2.5`（计算能力 `>= 8.0` 时自动启用 `use_bf16=True`）。
   - 结构化防漏读分句（`split_news_sentences`）：合并 `AI总结：` / `新闻原文：` 标识行，按 `。！？!?` 切分为短句（超过 150 字的长从句再按逗号/分号拆分），零正则读音补丁；句间插入 `0.18s` 静音。
