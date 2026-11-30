@@ -1,6 +1,4 @@
 /*
- * File: news_tts_colab.js
- * Project: google_apps_scripts
  * Created: 2026-11-20
  * Author: Victor Cheng
  * Email: hi@victor42.work

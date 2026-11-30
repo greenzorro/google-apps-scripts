@@ -1,6 +1,4 @@
 /*
- * File: news_feed.js
- * Project: google_apps_scripts
  * Created: 2025-12-09 12:14:21
  * Author: Victor Cheng
  * Email: hi@victor42.work

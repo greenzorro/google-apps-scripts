@@ -1,6 +1,4 @@
 /*
- * File: demo_models.js
- * Project: google_apps_scripts
  * Created: 2025-09-18 03:19:09
  * Author: Victor Cheng
  * Email: hi@victor42.work

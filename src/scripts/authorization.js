@@ -1,6 +1,4 @@
 /*
- * File: authorization.js
- * Project: google_apps_scripts
  * Created: 2026-05-15 00:00:00
  * Author: Victor Cheng
  * Email: hi@victor42.work

@@ -1,6 +1,4 @@
 /*
- * File: google_sheets.js
- * Project: google_apps_scripts
  * Created: 2025-09-22 04:34:42
  * Author: Victor Cheng
  * Email: hi@victor42.work
