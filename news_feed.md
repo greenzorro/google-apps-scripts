@@ -73,7 +73,7 @@
 
 ## ⚙️ 配置说明
 
-### RSS源配置 (`src/scripts/news_feed.js`)
+### RSS源配置 (`src/scripts/news-feed.js`)
 ```javascript
 const RSS_FEEDS = [
   {
@@ -263,11 +263,11 @@ AI总结：
 
 ## 🔊 旁路语音合成联动（Colab TTS）
 
-`src/scripts/news_feed.js` 与 `src/scripts/news_tts_colab.js` 采用**双轨解耦**设计：
+`src/scripts/news-feed.js` 与 `src/scripts/news-tts-colab.js` 采用**双轨解耦**设计：
 
 - **主轨不动，零侵入增量合成**：新闻抓取仅写入 `app_data/news_feed/text/*.txt`；在每日 4 组新闻收集（01:00–05:00）完成后，由 `triggerNewsTtsColab()`（每日 `05:00–06:00` 触发）扫描 `text/` 与 `audio/` 差集，仅将尚无同名 `.mp3` 的新闻送往 Colab GPU（`IndexTTS 2.5` + 静态参考声纹 `colab/ref_serena.wav`）按句号拆句，经 `1.1` 倍速及静态前级增益与限幅稳幅后合成为约 `-15 LUFS` 的单声道 `128 kbps` `.mp3` 并写回 `app_data/news_feed/audio/`。
 - **一篇一文件与收听端无缝降级**：保留单篇独立 `.mp3` 便于车载蓝牙播放器切歌；若 Colab 额度停用或当日 `audio/` 为空，移动端可无痛退回由 `@Voice` 直接朗读 `text/*.txt`。
-- **双目录统一清理**：`src/scripts/google_drive.js` 中的 `gdriveCleanNewsFeed()` 同时扫描 `app_data/news_feed/text` 与 `app_data/news_feed/audio`，将创建时间早于 18 小时的旧文件移入回收站，保持两端生命周期同步。
+- **双目录统一清理**：`src/scripts/google-drive.js` 中的 `gdriveCleanNewsFeed()` 同时扫描 `app_data/news_feed/text` 与 `app_data/news_feed/audio`，将创建时间早于 18 小时的旧文件移入回收站，保持两端生命周期同步。
 - **纯 HTTP 协议与安全边界**：Colab 零信任凭证约束、13 分钟时间预算接力及 `doPost(e)` 守门机制详见 [notes.md](notes.md)。
 
 ## 🔧 依赖关系
@@ -275,14 +275,14 @@ AI总结：
 ### 必需依赖
 | 文件 | 功能 | 是否必需 |
 |------|------|----------|
-| `src/scripts/news_feed.js` | 主脚本 | ✅ 必需 |
+| `src/scripts/news-feed.js` | 主脚本 | ✅ 必需 |
 | `src/utils/utils.js` | 核心工具库 | ✅ 必需 |
-| `src/utils/utils_ai.js` | AI服务工具库 | ✅ 必需 |
-| `src/utils/utils_google_drive.js` | Google Drive操作 | ✅ 必需 |
-| `src/utils/utils_network.js` | 网络请求工具 | ✅ 必需 |
+| `src/utils/utils-ai.js` | AI服务工具库 | ✅ 必需 |
+| `src/utils/utils-google-drive.js` | Google Drive操作 | ✅ 必需 |
+| `src/utils/utils-network.js` | 网络请求工具 | ✅ 必需 |
 
 ### 部署建议
-1. **基础部署**：`src/utils/utils.js` + `src/utils/utils_ai.js` + `src/utils/utils_google_drive.js` + `src/utils/utils_network.js` + `src/scripts/news_feed.js`
+1. **基础部署**：`src/utils/utils.js` + `src/utils/utils-ai.js` + `src/utils/utils-google-drive.js` + `src/utils/utils-network.js` + `src/scripts/news-feed.js`
 2. **权限要求**：`https://www.googleapis.com/auth/drive` + `https://www.googleapis.com/auth/script.external_request`
 3. **API密钥配置**：在Google Apps Script编辑器中，通过"项目设置" → "脚本属性"配置 `GEMINI_API_KEY`、`GROQ_API_KEY`、`OPENCODE_API_KEY`（勿写入仓库）
 4. **触发器设置**：通过Google Apps Script编辑器图形界面配置每日定时执行
@@ -293,14 +293,14 @@ AI总结：
 ```javascript
 // 在Google Apps Script编辑器中部署以下文件：
 // 1. src/utils/utils.js              (核心工具库)
-// 2. src/utils/utils_ai.js           (AI服务工具库)
-// 3. src/utils/utils_google_drive.js (Google Drive操作)
-// 4. src/utils/utils_network.js      (网络请求工具)
-// 5. src/scripts/news_feed.js        (主脚本)
+// 2. src/utils/utils-ai.js           (AI服务工具库)
+// 3. src/utils/utils-google-drive.js (Google Drive操作)
+// 4. src/utils/utils-network.js      (网络请求工具)
+// 5. src/scripts/news-feed.js        (主脚本)
 ```
 
 ### 2. 配置RSS源
-根据需要修改`src/scripts/news_feed.js`开头的`RSS_FEEDS`配置：
+根据需要修改`src/scripts/news-feed.js`开头的`RSS_FEEDS`配置：
 - 添加新的RSS源URL
 - 配置`processGroups`指定在哪些入口函数中运行（数组格式，如[1, 3]）
 - 配置`maxEntriesPerFeed`控制该源目标新新闻数量（真正通过去重过滤的新闻数）

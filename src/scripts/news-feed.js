@@ -236,7 +236,7 @@ const NewsUtils = {
       try {
         // 验证网络工具依赖
         if (typeof UtilsNetwork === 'undefined' || typeof UtilsNetwork.fetchXml !== 'function') {
-          throw new Error('UtilsNetwork对象或fetchXml函数不可用，请确保已部署utils_network.js文件');
+          throw new Error('UtilsNetwork对象或fetchXml函数不可用，请确保已部署utils-network.js文件');
         }
 
         // 1. 使用通用网络工具获取RSS内容
@@ -848,7 +848,7 @@ const NewsUtils = {
 
       // 验证AI工具依赖
       if (typeof UtilsAI === 'undefined' || typeof UtilsAI.withRetry !== 'function') {
-        Utils.logError(new Error('UtilsAI对象不可用，请确保已部署utils_ai.js文件'), `AI分类标题: ${title.substring(0, 50)}...`);
+        Utils.logError(new Error('UtilsAI对象不可用，请确保已部署utils-ai.js文件'), `AI分类标题: ${title.substring(0, 50)}...`);
         return { shouldSave: false, category: '分类失败' };
       }
 
@@ -972,7 +972,7 @@ const NewsUtils = {
 
       // 验证AI工具依赖
       if (typeof UtilsAI === 'undefined' || typeof UtilsAI.withRetry !== 'function') {
-        Utils.logError(new Error('UtilsAI对象不可用，请确保已部署utils_ai.js文件'), "AI内容总结失败，返回原内容");
+        Utils.logError(new Error('UtilsAI对象不可用，请确保已部署utils-ai.js文件'), "AI内容总结失败，返回原内容");
         return {
           content: content,
           didSummarize: false
@@ -1101,7 +1101,7 @@ const NewsUtils = {
       try {
         // 验证Google工具依赖
         if (typeof UtilsGoogleDrive === 'undefined' || typeof UtilsGoogleDrive.ensureNestedFolderExists !== 'function') {
-          throw new Error('UtilsGoogleDrive对象或ensureNestedFolderExists函数不可用，请确保已部署utils_google_drive.js文件');
+          throw new Error('UtilsGoogleDrive对象或ensureNestedFolderExists函数不可用，请确保已部署utils-google-drive.js文件');
         }
 
         // 构建固定新闻文本存储路径：rootFolder/subFolder
@@ -1164,7 +1164,7 @@ ${finalContent}`;
       try {
         // 验证Google工具依赖
         if (typeof UtilsGoogleDrive === 'undefined' || typeof UtilsGoogleDrive.saveOrUpdateFile !== 'function') {
-          throw new Error('UtilsGoogleDrive对象或saveOrUpdateFile函数不可用，请确保已部署utils_google_drive.js文件');
+          throw new Error('UtilsGoogleDrive对象或saveOrUpdateFile函数不可用，请确保已部署utils-google-drive.js文件');
         }
 
         // 1. 生成安全文件名

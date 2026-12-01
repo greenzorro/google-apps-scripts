@@ -37,19 +37,19 @@ google-apps-scripts/
     ├── appsscript.json              # GAS 运行时与 Web App 配置（V8、Asia/Shanghai、STACKDRIVER、ANYONE_ANONYMOUS）
     ├── utils/
     │   ├── utils.js                 # 核心工具库（Utils）
-    │   ├── utils_google_drive.js    # Google Drive 工具库（UtilsGoogleDrive）
-    │   ├── utils_google_sheets.js   # Google Sheets / CSV 工具库（UtilsGoogleSheets）
-    │   ├── utils_ai.js              # 多服务商 AI 工具库（UtilsAI）
-    │   └── utils_network.js         # HTTP 网络请求工具库（UtilsNetwork）
+    │   ├── utils-google-drive.js    # Google Drive 工具库（UtilsGoogleDrive）
+    │   ├── utils-google-sheets.js   # Google Sheets / CSV 工具库（UtilsGoogleSheets）
+    │   ├── utils-ai.js              # 多服务商 AI 工具库（UtilsAI）
+    │   └── utils-network.js         # HTTP 网络请求工具库（UtilsNetwork）
     └── scripts/
         ├── authorization.js         # 项目级 OAuth 授权与基础服务可用性自检
         ├── calendar.js              # 日历变更监控脚本
         ├── gmail.js                 # Gmail 自动归档与删除脚本
-        ├── google_drive.js          # Google Drive 定时清理脚本
-        ├── google_sheets.js         # 微信公众号 CSV → Google Sheets 同步脚本
-        ├── demo_models.js           # AI 模型连通性测试脚本
-        ├── news_feed.js             # RSS 新闻 AI 过滤与摘要脚本
-        └── news_tts_colab.js        # 新闻旁路 TTS 点火与 Web App doPost 守门模块
+        ├── google-drive.js          # Google Drive 定时清理脚本
+        ├── google-sheets.js         # 微信公众号 CSV → Google Sheets 同步脚本
+        ├── demo-models.js           # AI 模型连通性测试脚本
+        ├── news-feed.js             # RSS 新闻 AI 过滤与摘要脚本
+        └── news-tts-colab.js        # 新闻旁路 TTS 点火与 Web App doPost 守门模块
 ```
 
 ### 2.2 模块依赖关系
@@ -61,11 +61,11 @@ GAS 同一项目中的所有 `.js` 文件共享全局作用域。按能力拆分
 | `src/scripts/authorization.js` | `src/utils/utils.js` | 只读/探测检查，用于一次触发所需 OAuth 授权 |
 | `src/scripts/calendar.js` | `src/utils/utils.js` | 依赖时间范围与日志工具 |
 | `src/scripts/gmail.js` | `src/utils/utils.js` | 依赖日期计算与日志工具 |
-| `src/scripts/google_drive.js` | `src/utils/utils.js`、`src/utils/utils_google_drive.js` | 所有清理函数均委托给 `UtilsGoogleDrive.cleanFilesInFolder()` |
-| `src/scripts/google_sheets.js` | `src/utils/utils.js`、`src/utils/utils_google_drive.js`、`src/utils/utils_google_sheets.js` | 通过 Drive 定位当日文件后写入指定表格 |
-| `src/scripts/demo_models.js` | `src/utils/utils.js`、`src/utils/utils_ai.js` | 依次调用 Gemini / DeepSeek / OpenCode / Groq 验证可用性 |
-| `src/scripts/news_feed.js` | `src/utils/utils.js`、`src/utils/utils_google_drive.js`、`src/utils/utils_ai.js`、`src/utils/utils_network.js` | 自身内部另以 `NewsUtils` 分模块封装 |
-| `src/scripts/news_tts_colab.js` | `src/utils/utils.js`、`src/utils/utils_google_drive.js` | 内部以 `NewsTtsColab` 封装纯 HTTP Colab 点火与 `doPost` 守门接口 |
+| `src/scripts/google-drive.js` | `src/utils/utils.js`、`src/utils/utils-google-drive.js` | 所有清理函数均委托给 `UtilsGoogleDrive.cleanFilesInFolder()` |
+| `src/scripts/google-sheets.js` | `src/utils/utils.js`、`src/utils/utils-google-drive.js`、`src/utils/utils-google-sheets.js` | 通过 Drive 定位当日文件后写入指定表格 |
+| `src/scripts/demo-models.js` | `src/utils/utils.js`、`src/utils/utils-ai.js` | 依次调用 Gemini / DeepSeek / OpenCode / Groq 验证可用性 |
+| `src/scripts/news-feed.js` | `src/utils/utils.js`、`src/utils/utils-google-drive.js`、`src/utils/utils-ai.js`、`src/utils/utils-network.js` | 自身内部另以 `NewsUtils` 分模块封装 |
+| `src/scripts/news-tts-colab.js` | `src/utils/utils.js`、`src/utils/utils-google-drive.js` | 内部以 `NewsTtsColab` 封装纯 HTTP Colab 点火与 `doPost` 守门接口 |
 
 ---
 
@@ -76,12 +76,12 @@ GAS 同一项目中的所有 `.js` 文件共享全局作用域。按能力拆分
 由于 GAS 不支持原生 ES Module 且所有顶层标识符共用全局命名空间，项目通过对象字面量做命名空间隔离：
 
 - `Utils`（`src/utils/utils.js`）
-- `UtilsGoogleDrive`（`src/utils/utils_google_drive.js`）
-- `UtilsGoogleSheets`（`src/utils/utils_google_sheets.js`）
-- `UtilsAI`（`src/utils/utils_ai.js`）
-- `UtilsNetwork`（`src/utils/utils_network.js`）
-- `NewsUtils`（`src/scripts/news_feed.js` 内部模块：`RSS`、`Content`、`AI`、`Storage`）
-- `NewsTtsColab`（`src/scripts/news_tts_colab.js` 内部模块）
+- `UtilsGoogleDrive`（`src/utils/utils-google-drive.js`）
+- `UtilsGoogleSheets`（`src/utils/utils-google-sheets.js`）
+- `UtilsAI`（`src/utils/utils-ai.js`）
+- `UtilsNetwork`（`src/utils/utils-network.js`）
+- `NewsUtils`（`src/scripts/news-feed.js` 内部模块：`RSS`、`Content`、`AI`、`Storage`）
+- `NewsTtsColab`（`src/scripts/news-tts-colab.js` 内部模块）
 
 新增通用能力优先放入对应 `Utils*` 命名空间，业务脚本保持薄层配置与流程编排。
 
@@ -118,7 +118,7 @@ GAS 同一项目中的所有 `.js` 文件共享全局作用域。按能力拆分
 - **HTML 提取与清洗**：`removeHtmlElementsBySelector(html, selectors)`、`extractElement(html, selector, options = {})`（支持类/属性/标签选择器与嵌套元素匹配）
 - **日志**：`logStart`、`logEnd`、`logAction`、`logError`、`logScanRange`
 
-### 4.2 `src/utils/utils_google_drive.js`（`UtilsGoogleDrive`）
+### 4.2 `src/utils/utils-google-drive.js`（`UtilsGoogleDrive`）
 
 - **目录与文件定位**：
   - `getFolderByName(folderName)`：按名称获取根目录或全局匹配的文件夹
@@ -134,7 +134,7 @@ GAS 同一项目中的所有 `.js` 文件共享全局作用域。按能力拆分
   - 过滤器类型（`_applyFileFilter`）：`time`（配合 `olderThan` 如 `'7d'`/`'18h'` 与 `field`: `'lastUpdated'`/`'dateCreated'`）、`filename_pattern`、`exclude_chars`、`no_extension`、`has_extension`、`min_size`、`max_size`
   - 辅助方法：`isFileOlderThan(file, timeThreshold, timeField = 'lastUpdated')`
 
-### 4.3 `src/utils/utils_google_sheets.js`（`UtilsGoogleSheets`）
+### 4.3 `src/utils/utils-google-sheets.js`（`UtilsGoogleSheets`）
 
 - **列坐标转换**：`columnToNumber(column)`、`numberToColumn(columnNumber)`
 - **读取与解析**：
@@ -148,7 +148,7 @@ GAS 同一项目中的所有 `.js` 文件共享全局作用域。按能力拆分
   - `updateSheetWithAutoRange(fileName, sheetName, targetRangeStart, sourceData)`：将 `sourceData` 规整为等宽矩形后按起始单元格自动计算写入范围
   - `updateSheetByContentMatchOrAppend(targetFileName, targetSheetName, searchColumn, sourceFile, dataRange, headerRows, options)`：按指定列内容匹配更新已有行，未匹配行默认追加（可通过 `options.appendIfNotFound: false` 关闭追加）
 
-### 4.4 `src/utils/utils_ai.js`（`UtilsAI`）
+### 4.4 `src/utils/utils-ai.js`（`UtilsAI`）
 
 - **重试与请求辅助**：
   - `withRetry(operation, options)`：支持重试次数、间隔与 `shouldRetry` 停止条件
@@ -162,7 +162,7 @@ GAS 同一项目中的所有 `.js` 文件共享全局作用域。按能力拆分
   - `askGeminiDecision(options)`：请求 `v1beta/decisions` 端点（默认模型 `gemini-decision-1`），对同一段 `input` 批量回答 `noul` / `choice` / `score` 问题，返回 `{ answers, usage }`（输出 token 恒为 0）。
   - **关键约束**：该端点仅接受 `model`、`input`、`questions`；携带 `safetySettings` 或 `generationConfig` 会触发 `400 unknown parameter`。
 
-### 4.5 `src/utils/utils_network.js`（`UtilsNetwork`）
+### 4.5 `src/utils/utils-network.js`（`UtilsNetwork`）
 
 - `fetchWithRetry(url, options = {})`：封装 `UrlFetchApp.fetch`，默认 `muteHttpExceptions: true`、`followRedirects: true`，并附带桌面 Chrome User-Agent。将 `followRedirects` 设为 `false` 时，由 `_handleRedirects` 对 `301/302/307/308` 按 `maxRedirects`（默认 5）手动跟随。
 - 便捷封装：`fetchXml`、`fetchHtml`、`fetchText`、`checkUrlAccessible`（HEAD 请求）、`fetchHeaders`。
@@ -186,7 +186,7 @@ GAS 同一项目中的所有 `.js` 文件共享全局作用域。按能力拆分
 - `gmailAutoArchive()`：检查主收件箱前 `BATCH_SIZE = 400` 个会话，归档最后消息时间早于 `DELAY_DAYS = 3` 天且整串无星标的会话。
 - `gmailAutoTrash()`：检索 `-in:trash -in:spam older_than:365d` 前 `BATCH_SIZE = 400` 个会话，二次核对最后消息时间早于 365 天且整串无星标后移入垃圾桶。
 
-### 5.4 `src/scripts/google_drive.js`
+### 5.4 `src/scripts/google-drive.js`
 
 四个预设清理函数均调用 `UtilsGoogleDrive.cleanFilesInFolder(..., { action: 'trash' })`：
 
@@ -195,7 +195,7 @@ GAS 同一项目中的所有 `.js` 文件共享全局作用域。按能力拆分
 - `gdriveCleanWechatMpData()`：目录 `app_data/Backup/mp_wechat`，文件名匹配 `^\d{4}-\d{2}-\d{2}` 且创建时间早于 `1d`。
 - `gdriveCleanNewsFeed()`：分别清理 `app_data/news_feed/text` 与 `app_data/news_feed/audio`，创建时间早于 `18h`。
 
-### 5.5 `src/scripts/google_sheets.js`
+### 5.5 `src/scripts/google-sheets.js`
 
 - 入口函数：`mpWechatDataUpdate()`
 - 在 `app_data/Backup/mp_wechat` 中按 `GMT+8` 当日日期查找：
@@ -204,22 +204,22 @@ GAS 同一项目中的所有 `.js` 文件共享全局作用域。按能力拆分
   - `{yyyy-MM-dd}_wechat_user` → 写入工作表 `user`（`updateSheetWithAutoRange`）
 - 任一当日文件缺失时记录警告/信息并跳过对应工作表，不阻断其余表更新。
 
-### 5.6 `src/scripts/demo_models.js`
+### 5.6 `src/scripts/demo-models.js`
 
 - 入口函数：`testAllAIServices()`
 - 依次用 `gemini-flash-lite-latest`、`deepseek-flash`、`deepseek-v4.1-flash`（OpenCode Go）、`openai/gpt-oss-120b` 发送单句测试提示词，用于验证脚本属性中的四套 API Key 与网络连通性。
 
-### 5.7 `src/scripts/news_feed.js`
+### 5.7 `src/scripts/news-feed.js`
 
 - 入口函数：`processNewsFeedGroup1()`、`processNewsFeedGroup2()`、`processNewsFeedGroup3()`、`processNewsFeedGroup4()`（均委托给 `processNewsFeedsByGroup(groupNumber)`）。
 - 分类采用两层架构：`AI_DECISION_CONFIG.mode === 'primary'` 时优先走 `gemini-decision-1` 闭合集一次判定类别（9 类，定义于 `AI_CATEGORY_CRITERIA`）与保存标记；不可用或报错时回落生成链 `AI_CLASSIFICATION_MODELS`（`gemini-4-hydrogen` → `gemini-flash-latest` → `qwen/qwen3.8-27b` → `deepseek-v4.1-flash`（OpenCode Go））。
 - 长文（> 500 字符）总结链为 `AI_SUMMARIZATION_MODELS`（`gemini-flash-lite-latest` → `openai/gpt-oss-120b` → `deepseek-v4.1-flash`（OpenCode Go））；< 30 字符丢弃；30–500 字符直接保留原文。
 - 运行内熔断状态保存在 `AI_MODEL_CIRCUIT_BREAKER`（单次执行期内对 429、502/503/504、401/403/400/404 做分级跳过或禁用）。详细规则与 XML/内容解析细节见 [news_feed.md](news_feed.md)。
 
-### 5.8 `src/scripts/news_tts_colab.js` 与 `colab/`
+### 5.8 `src/scripts/news-tts-colab.js` 与 `colab/`
 
 - **入口函数**：`triggerNewsTtsColab()`（生产批处理，支持时间预算自动接力）、`testNewsTtsColabSingle()`（单篇冒烟测试，禁用接力）、`testColabDoorbellProtocol()`（无 GitHub 依赖的 CPU 门铃协议测试）、`checkColabCcuBalance()`（查询 CCU 余额与可用加速器）以及 Web App `doPost(e)`。
-- **双轨解耦与增量过滤**：`news_feed.js` 仅写 `app_data/news_feed/text/*.txt`；`collectPendingArticles()` 比对 `text/*.txt` 与 `app_data/news_feed/audio/*.mp3`，按更新时间倒序选取尚无同名音频的文章（单次上限 `maxArticlesPerRun: 60`）。全量命中时跳过 Colab 唤醒（0 CCU 消耗）。
+- **双轨解耦与增量过滤**：`news-feed.js` 仅写 `app_data/news_feed/text/*.txt`；`collectPendingArticles()` 比对 `text/*.txt` 与 `app_data/news_feed/audio/*.mp3`，按更新时间倒序选取尚无同名音频的文章（单次上限 `maxArticlesPerRun: 60`）。全量命中时跳过 Colab 唤醒（0 CCU 消耗）。
 - **零信任与最小权限边界**：
   - Colab OAuth Refresh Token 基于 `google-colab-cli` 公开 OAuth 客户端配置，仅申请 `openid` 与 `userinfo.email` 最小作用域，彻底剥离 Google Drive 与 GCP 权限。
   - Colab 容器内不挂载 Google Drive、不持有任何网盘凭证；输入文本由 GAS 点火时通过 JSON 随任务下发，输出音频只能携带 `CacheService` 签发的 2 小时一次性随机 Token（`TTS_JOB_<jobId>`，`cacheTtlSeconds: 7200`）向 `doPost(e)` 回传，由 GAS 校验后写入硬编码目录 `app_data/news_feed/audio/`（强制 `.mp3` 扩展名并用 `Utils.safeFileName(..., 100)` 清洗文件名）。
@@ -240,13 +240,13 @@ GAS 同一项目中的所有 `.js` 文件共享全局作用域。按能力拆分
 - **运行基线与可迁移性**：
   - L4 GPU 费率约 `1.94 CCU/h`；单台冷启动（`uv` 环境 + `IndexTTS 2.5` 加载）约 `3.5 min`，单篇合成约 `75–90s`；在 `maxWallSeconds: 780` 接力模式下单机约完成 8 篇（实际存活 ~14.5 分钟），53 篇日量约耗 ~3.0 CCUs（月度 ~90 CCUs，占 Google AI Pro 每月 200 CCUs 赠品额度的 ~45%）。
   - GAS 侧读取 50+ 篇 `.txt` 与纯 HTTP 点火共耗时 ~43–53 秒；Worker 脚本本身无状态，可在需要时平移至本地 GPU 或其他 Serverless GPU 运行。
-  - 生命周期联动：`src/scripts/google_drive.js` 的 `gdriveCleanNewsFeed()` 统一清理 `text/` 与 `audio/` 中早于 18 小时的旧文件。
+  - 生命周期联动：`src/scripts/google-drive.js` 的 `gdriveCleanNewsFeed()` 统一清理 `text/` 与 `audio/` 中早于 18 小时的旧文件。
 
 ---
 
 ## 6. 权限与维护红线
 
 - **OAuth 权限范围**：遵循最小权限原则，仅依赖实际启用脚本涉及的服务（Calendar `calendar`、Gmail `gmail.modify`、Drive `drive`、Sheets `spreadsheets`、外部网络 `script.external_request`）。Colab OAuth 凭证严格限定 `openid` 与 `userinfo.email`，禁止授予 Google Drive 权限。
-- **`.clasp.json` 与 Web App 部署约定**：仓库已绑定目标 `scriptId`（`rootDir: "src"`），非明确要求不得改写为其它项目 ID；修改 `news_tts_colab.js` 的 `doPost` 回调逻辑或其接力调用链依赖的配置/启动代码（如 `NEWS_TTS_COLAB_CONFIG`、`triggerSynthesis`）后，必须执行 `clasp deploy -i <deploymentId>` 更新固定 Web App 部署（或同步更新脚本属性 `NEWS_TTS_WEBAPP_URL`），仅 `clasp push` 只更新 Head 而不会更新接力回调所运行的 Web App 版本。
-- **破坏性操作**：调整 `gmail.js` 或 `google_drive.js` 的筛选规则后，先以 `dryRun: true`（Drive）或小批验证确认匹配范围再上线定时触发器。
+- **`.clasp.json` 与 Web App 部署约定**：仓库已绑定目标 `scriptId`（`rootDir: "src"`），非明确要求不得改写为其它项目 ID；修改 `news-tts-colab.js` 的 `doPost` 回调逻辑或其接力调用链依赖的配置/启动代码（如 `NEWS_TTS_COLAB_CONFIG`、`triggerSynthesis`）后，必须执行 `clasp deploy -i <deploymentId>` 更新固定 Web App 部署（或同步更新脚本属性 `NEWS_TTS_WEBAPP_URL`），仅 `clasp push` 只更新 Head 而不会更新接力回调所运行的 Web App 版本。
+- **破坏性操作**：调整 `gmail.js` 或 `google-drive.js` 的筛选规则后，先以 `dryRun: true`（Drive）或小批验证确认匹配范围再上线定时触发器。
 - **安全约束**：禁止把 `GEMINI_API_KEY`、`DEEPSEEK_API_KEY`、`OPENCODE_API_KEY`、`GROQ_API_KEY`、`COLAB_CLIENT_SECRET`、`COLAB_REFRESH_TOKEN` 或个人隐私凭证写入源码或提交进 Git。
