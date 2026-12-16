@@ -159,7 +159,7 @@ GAS 同一项目中的所有 `.js` 文件共享全局作用域。按能力拆分
   - `askOpencode(options)`：默认模型 `deepseek-v4.1-flash`，支持 `plan: 'go' | 'zen'`（官方端点），自动通过 `Utilities.getUuid()` 注入 `x-opencode-session`（支持 `sessionId` 透传）
   - `askGroq(options)`：默认模型 `openai/gpt-oss-120b`
 - **闭合集判定接口**：
-  - `askGeminiDecision(options)`：请求 `v1beta/decisions` 端点（默认模型 `gemini-decision-1`），对同一段 `input` 批量回答 `noul` / `choice` / `score` 问题，返回 `{ answers, usage }`（输出 token 恒为 0）。
+  - `askGeminiDecision(options)`：请求 `v1beta/decisions` 端点（默认模型 `gemini-decision-2`），对同一段 `input` 批量回答 `noul` / `choice` / `score` 问题，返回 `{ answers, usage }`（输出 token 恒为 0）。
   - **关键约束**：该端点仅接受 `model`、`input`、`questions`；携带 `safetySettings` 或 `generationConfig` 会触发 `400 unknown parameter`。
 
 ### 4.5 `src/utils/utils-network.js`（`UtilsNetwork`）
@@ -212,7 +212,7 @@ GAS 同一项目中的所有 `.js` 文件共享全局作用域。按能力拆分
 ### 5.7 `src/scripts/news-feed.js`
 
 - 入口函数：`processNewsFeedGroup1()`、`processNewsFeedGroup2()`、`processNewsFeedGroup3()`、`processNewsFeedGroup4()`（均委托给 `processNewsFeedsByGroup(groupNumber)`）。
-- 分类采用两层架构：`AI_DECISION_CONFIG.mode === 'primary'` 时优先走 `gemini-decision-1` 闭合集一次判定类别（9 类，定义于 `AI_CATEGORY_CRITERIA`）与保存标记；不可用或报错时回落生成链 `AI_CLASSIFICATION_MODELS`（`gemini-4-hydrogen` → `gemini-flash-latest` → `qwen/qwen3.8-27b` → `deepseek-v4.1-flash`（OpenCode Go））。
+- 分类采用两层架构：`AI_DECISION_CONFIG.mode === 'primary'` 时优先走 `gemini-decision-2` 闭合集一次判定类别（9 类，定义于 `AI_CATEGORY_CRITERIA`）与保存标记；不可用或报错时回落生成链 `AI_CLASSIFICATION_MODELS`（`gemini-4-hydrogen` → `gemini-flash-latest` → `qwen/qwen3.8-27b` → `deepseek-v4.1-flash`（OpenCode Go））。
 - 长文（> 500 字符）总结链为 `AI_SUMMARIZATION_MODELS`（`gemini-flash-lite-latest` → `openai/gpt-oss-120b` → `deepseek-v4.1-flash`（OpenCode Go））；< 30 字符丢弃；30–500 字符直接保留原文。
 - 运行内熔断状态保存在 `AI_MODEL_CIRCUIT_BREAKER`（单次执行期内对 429、502/503/504、401/403/400/404 做分级跳过或禁用）。详细规则与 XML/内容解析细节见 [news_feed.md](news_feed.md)。
 
@@ -221,7 +221,7 @@ GAS 同一项目中的所有 `.js` 文件共享全局作用域。按能力拆分
 - **入口函数**：`triggerNewsTtsColab()`（生产批处理，支持时间预算自动接力）、`testNewsTtsColabSingle()`（单篇冒烟测试，禁用接力）、`testColabDoorbellProtocol()`（无 GitHub 依赖的 CPU 门铃协议测试）、`checkColabCcuBalance()`（查询 CCU 余额与可用加速器）以及 Web App `doPost(e)`。
 - **双轨解耦与增量过滤**：`news-feed.js` 仅写 `app_data/news_feed/text/*.txt`；`collectPendingArticles()` 比对 `text/*.txt` 与 `app_data/news_feed/audio/*.mp3`，按更新时间倒序选取尚无同名音频的文章（单次上限 `maxArticlesPerRun: 60`）。全量命中时跳过 Colab 唤醒（0 CCU 消耗）。
 - **零信任与最小权限边界**：
-  - Colab OAuth Refresh Token 基于 `google-colab-cli` 公开 OAuth 客户端配置，仅申请 `openid` 与 `userinfo.email` 最小作用域，彻底剥离 Google Drive 与 GCP 权限。
+  - Colab OAuth Refresh Token 基于 `google-colab-cli` 公开 OAuth 客户端配置，仅申请 `openid`、`userinfo.email` 与 `https://www.googleapis.com/auth/colaboratory` 最小作用域，彻底剥离 Google Drive 与 GCP 权限。
   - Colab 容器内不挂载 Google Drive、不持有任何网盘凭证；输入文本由 GAS 点火时通过 JSON 随任务下发，输出音频只能携带 `CacheService` 签发的 2 小时一次性随机 Token（`TTS_JOB_<jobId>`，`cacheTtlSeconds: 7200`）向 `doPost(e)` 回传，由 GAS 校验后写入硬编码目录 `app_data/news_feed/audio/`（强制 `.mp3` 扩展名并用 `Utils.safeFileName(..., 100)` 清洗文件名）。
 - **纯 HTTP 借壳点火协议（0 WebSocket）**：
   1. `getAccessToken()` 用 `COLAB_REFRESH_TOKEN` 换取短期 `access_token`；
@@ -246,7 +246,7 @@ GAS 同一项目中的所有 `.js` 文件共享全局作用域。按能力拆分
 
 ## 6. 权限与维护红线
 
-- **OAuth 权限范围**：遵循最小权限原则，仅依赖实际启用脚本涉及的服务（Calendar `calendar`、Gmail `gmail.modify`、Drive `drive`、Sheets `spreadsheets`、外部网络 `script.external_request`）。Colab OAuth 凭证严格限定 `openid` 与 `userinfo.email`，禁止授予 Google Drive 权限。
+- **OAuth 权限范围**：遵循最小权限原则，仅依赖实际启用脚本涉及的服务（Calendar `calendar`、Gmail `gmail.modify`、Drive `drive`、Sheets `spreadsheets`、外部网络 `script.external_request`）。Colab OAuth 凭证严格限定 `openid`、`userinfo.email` 与 `https://www.googleapis.com/auth/colaboratory`，禁止授予 Google Drive 权限。
 - **`.clasp.json` 与 Web App 部署约定**：仓库已绑定目标 `scriptId`（`rootDir: "src"`），非明确要求不得改写为其它项目 ID；修改 `news-tts-colab.js` 的 `doPost` 回调逻辑或其接力调用链依赖的配置/启动代码（如 `NEWS_TTS_COLAB_CONFIG`、`triggerSynthesis`）后，必须执行 `clasp deploy -i <deploymentId>` 更新固定 Web App 部署（或同步更新脚本属性 `NEWS_TTS_WEBAPP_URL`），仅 `clasp push` 只更新 Head 而不会更新接力回调所运行的 Web App 版本。
 - **破坏性操作**：调整 `gmail.js` 或 `google-drive.js` 的筛选规则后，先以 `dryRun: true`（Drive）或小批验证确认匹配范围再上线定时触发器。
 - **安全约束**：禁止把 `GEMINI_API_KEY`、`DEEPSEEK_API_KEY`、`OPENCODE_API_KEY`、`GROQ_API_KEY`、`COLAB_CLIENT_SECRET`、`COLAB_REFRESH_TOKEN` 或个人隐私凭证写入源码或提交进 Git。

@@ -15,7 +15,7 @@
 
 ### AI智能分类与总结
 - **两套模型链**：分类兜底与总结各有一条模型链，按顺序尝试可用模型
-- **两层分类**：`mode: 'primary'` 时先走闭合集判断（`gemini-decision-1` 一次请求同时判定分类与保存标记，不生成文本、输出 token 为 0），调用失败或模型不可用时自动落到生成式模型链；`mode: 'off'` 时只走生成链
+- **两层分类**：`mode: 'primary'` 时先走闭合集判断（`gemini-decision-2` 一次请求同时判定分类与保存标记，不生成文本、输出 token 为 0），调用失败或模型不可用时自动落到生成式模型链；`mode: 'off'` 时只走生成链
 - **多类别识别**：识别政治、财经、军事、科技、社会、娱乐、体育、天气、其他等9类新闻
 - **精确过滤规则**：
   - 自动排除体育、军事、娱乐类新闻
@@ -143,7 +143,7 @@ const CONTENT_CONFIG = {
 ```javascript
 const AI_DECISION_CONFIG = {
   mode: 'primary', // 'off' | 'primary'
-  model: 'gemini-decision-1'
+  model: 'gemini-decision-2'
 };
 ```
 

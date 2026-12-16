@@ -126,7 +126,7 @@ const AI_SUMMARIZATION_MODELS = [
  */
 const AI_DECISION_CONFIG = {
   mode: 'primary', // 'off' | 'primary'
-  model: 'gemini-decision-1'
+  model: 'gemini-decision-2'
 };
 
 /**

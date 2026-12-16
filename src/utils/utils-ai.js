@@ -423,7 +423,7 @@ const UtilsAI = {
    * @param {string|Array<Object>} options.input - 所有问题共享的输入（文本，或多模态 Content 数组）
    * @param {Object} options.questions - 问题映射，key 为问题ID（[A-Za-z0-9_-]+，最长64字符），
    *   value 形如 {type: 'noul'|'choice'|'score', instructions: string, criteria: ...}
-   * @param {string} options.model - 模型ID（默认 gemini-decision-1）
+   * @param {string} options.model - 模型ID（默认 gemini-decision-2）
    * @param {number} options.delaySeconds - 调用前延迟秒数
    * @return {Object} {answers, usage}；answers 按问题ID索引：
    *   noul 含 {type, noul, confidence}，choice/score 含 {type, probabilities, confidence}（score 另有 legend）
@@ -432,7 +432,7 @@ const UtilsAI = {
     const scriptProperties = PropertiesService.getScriptProperties();
     const apiKey = scriptProperties.getProperty('GEMINI_API_KEY');
     const config = this.normalizeOptions(options, 'geminiDecision', {
-      model: 'gemini-decision-1'
+      model: 'gemini-decision-2'
     });
 
     if (!apiKey) {

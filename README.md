@@ -98,7 +98,7 @@ Present these human-only steps once together:
 - Complete Google OAuth and sensitive-scope prompts in the browser
 - Run `authorizeProject` (or the target entry function) once in the Apps Script editor so permissions stick
 - If AI features are enabled, add the needed keys under Project Settings → Script Properties: `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENCODE_API_KEY` (plus `DEEPSEEK_API_KEY` when running `demo-models.js`)
-- If Colab bypass TTS (`src/scripts/news-tts-colab.js`) is enabled, deploy as a Web App (`Execute as: Me`, `Who has access: Anyone`) and set Script Properties: `COLAB_CLIENT_ID`, `COLAB_CLIENT_SECRET`, `COLAB_REFRESH_TOKEN` (minted strictly with minimal `openid` and `userinfo.email` scopes, zero Drive scopes), `NEWS_TTS_WEBAPP_URL`
+- If Colab bypass TTS (`src/scripts/news-tts-colab.js`) is enabled, deploy as a Web App (`Execute as: Me`, `Who has access: Anyone`) and set Script Properties: `COLAB_CLIENT_ID`, `COLAB_CLIENT_SECRET`, `COLAB_REFRESH_TOKEN` (minted strictly with minimal `openid`, `userinfo.email`, and `https://www.googleapis.com/auth/colaboratory` scopes, zero Drive scopes), `NEWS_TTS_WEBAPP_URL`
 - Add time-driven triggers for recurring tasks (scheduling `triggerNewsTtsColab` in the hour immediately after the last RSS news group) and confirm Drive/Gmail cleanup rules before enabling live schedules
 
 ## Verify
