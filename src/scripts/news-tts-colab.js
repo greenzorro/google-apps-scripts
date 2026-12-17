@@ -14,6 +14,10 @@ const NEWS_TTS_COLAB_CONFIG = {
   fallbackAccelerators: ['T4'],
   assignRetriesPerAccelerator: 2,
   assignRetryDelayMs: 5000,
+  proxyRequestRetries: 3,
+  proxyRequestRetryDelayMs: 3000,
+  ignitionRetries: 2,
+  ignitionRetryDelayMs: 5000,
   rawBaseUrl: 'https://raw.githubusercontent.com/greenzorro/google-apps-scripts/main/colab',
   maxArticlesPerRun: 60,
   maxWallSeconds: 780,
@@ -132,9 +136,57 @@ const NewsTtsColab = {
     const text = response.getContentText();
 
     if (code < 200 || code >= 300) {
-      throw new Error(`HTTP ${method.toUpperCase()} ${url} 失败 (${code}): ${text.substring(0, 400)}`);
+      const err = new Error(`HTTP ${method.toUpperCase()} ${url} 失败 (${code}): ${text.substring(0, 400)}`);
+      err.statusCode = code;
+      throw err;
     }
     return this.parseColabJson(text);
+  },
+
+  /**
+   * 判断 Colab 运行时代理错误是否属于可重试的瞬时故障
+   * @param {*} error
+   * @returns {boolean}
+   */
+  isRetryableProxyError: function(error) {
+    if (!error || !error.statusCode) {
+      return true;
+    }
+    return [408, 429, 500, 502, 503, 504].indexOf(error.statusCode) !== -1;
+  },
+
+  /**
+   * 对 Colab 运行时代理请求进行瞬时错误短重试
+   * @param {string} url
+   * @param {string} method
+   * @param {Object} headers
+   * @param {Object=} payloadObj
+   * @param {string=} actionLabel
+   * @returns {Object}
+   */
+  requestProxyJson: function(url, method, headers, payloadObj, actionLabel) {
+    const maxAttempts = Math.max(1, NEWS_TTS_COLAB_CONFIG.proxyRequestRetries || 1);
+    const retryDelayMs = Math.max(0, NEWS_TTS_COLAB_CONFIG.proxyRequestRetryDelayMs || 0);
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        return this.requestJson(url, method, headers, payloadObj);
+      } catch (err) {
+        if (attempt >= maxAttempts || !this.isRetryableProxyError(err)) {
+          throw err;
+        }
+        this.logEvent('Colab代理请求重试', {
+          action: actionLabel || method.toUpperCase(),
+          attempt: attempt,
+          maxAttempts: maxAttempts,
+          statusCode: (err && err.statusCode) || null,
+          error: String((err && err.message) || err).substring(0, 240)
+        });
+        if (retryDelayMs > 0) {
+          Utilities.sleep(retryDelayMs * attempt);
+        }
+      }
+    }
   },
 
   /**
@@ -276,7 +328,7 @@ const NewsTtsColab = {
     const url = `${proxyUrl}/api/contents/${encodedPath}?authuser=0&colab-runtime-proxy-token=${encodeURIComponent(proxyToken)}`;
     const b64 = Utilities.base64Encode(contentStr, Utilities.Charset.UTF_8);
 
-    return this.requestJson(
+    return this.requestProxyJson(
       url,
       'PUT',
       {
@@ -290,7 +342,8 @@ const NewsTtsColab = {
         format: 'base64',
         content: b64,
         chunk: 1
-      }
+      },
+      'PUT ' + cleanPath
     );
   },
 
@@ -299,7 +352,7 @@ const NewsTtsColab = {
    */
   startKernel: function(proxyUrl, proxyToken) {
     const url = `${proxyUrl}/api/kernels?authuser=0&colab-runtime-proxy-token=${encodeURIComponent(proxyToken)}`;
-    return this.requestJson(
+    return this.requestProxyJson(
       url,
       'POST',
       {
@@ -309,7 +362,8 @@ const NewsTtsColab = {
       {
         name: 'python3',
         path: 'content'
-      }
+      },
+      'POST /api/kernels'
     );
   },
 
@@ -429,7 +483,7 @@ const NewsTtsColab = {
   },
 
   /**
-   * 公共底座：分配 Colab 实例、写入任务配置与启动钩子并拉起内核
+   * 公共底座：分配 Colab 实例、写入任务配置与启动钩子并拉起内核（支持整机点火重试）
    */
   _launchColabJob: function(taskName, accelerator, hookCode, buildPayloadFn, cacheMeta) {
     Utils.logStart(taskName);
@@ -437,57 +491,73 @@ const NewsTtsColab = {
     const jobId = Utilities.getUuid();
     const callbackToken = Utilities.getUuid() + '-' + Utilities.getUuid();
     const accessToken = this.getAccessToken();
+    const maxIgnitionAttempts = Math.max(1, NEWS_TTS_COLAB_CONFIG.ignitionRetries || 1);
+    const ignitionRetryDelayMs = Math.max(0, NEWS_TTS_COLAB_CONFIG.ignitionRetryDelayMs || 0);
 
-    let runtime = null;
-    try {
-      runtime = this.assignRuntime(accessToken, accelerator);
-      const jobPayload = buildPayloadFn(jobId, callbackToken, creds.webappUrl);
-      const itemCount = Array.isArray(jobPayload.items) ? jobPayload.items.length : 1;
+    for (let attempt = 1; attempt <= maxIgnitionAttempts; attempt++) {
+      let runtime = null;
+      try {
+        runtime = this.assignRuntime(accessToken, accelerator);
+        const jobPayload = buildPayloadFn(jobId, callbackToken, creds.webappUrl);
+        const itemCount = Array.isArray(jobPayload.items) ? jobPayload.items.length : 1;
 
-      this.logEvent('已分配Colab实例', {
-        endpoint: runtime.endpoint,
-        accelerator: runtime.accelerator,
-        requested: accelerator,
-        items: itemCount
-      });
+        this.logEvent('已分配Colab实例', {
+          endpoint: runtime.endpoint,
+          accelerator: runtime.accelerator,
+          requested: accelerator,
+          items: itemCount
+        });
 
-      CacheService.getScriptCache().put(
-        NEWS_TTS_COLAB_CONFIG.cachePrefix + jobId,
-        JSON.stringify(Object.assign(
-          { token: callbackToken, endpoint: runtime.endpoint, total: itemCount },
-          cacheMeta || {}
-        )),
-        NEWS_TTS_COLAB_CONFIG.cacheTtlSeconds
-      );
+        CacheService.getScriptCache().put(
+          NEWS_TTS_COLAB_CONFIG.cachePrefix + jobId,
+          JSON.stringify(Object.assign(
+            { token: callbackToken, endpoint: runtime.endpoint, total: itemCount },
+            cacheMeta || {}
+          )),
+          NEWS_TTS_COLAB_CONFIG.cacheTtlSeconds
+        );
 
-      this.putRemoteTextFile(
-        runtime.proxyUrl,
-        runtime.proxyToken,
-        'content/tts_job.json',
-        JSON.stringify(jobPayload)
-      );
-      this.putRemoteTextFile(
-        runtime.proxyUrl,
-        runtime.proxyToken,
-        'root/.ipython/profile_default/startup/00_tts.py',
-        hookCode
-      );
-      this.startKernel(runtime.proxyUrl, runtime.proxyToken);
+        this.putRemoteTextFile(
+          runtime.proxyUrl,
+          runtime.proxyToken,
+          'content/tts_job.json',
+          JSON.stringify(jobPayload)
+        );
+        this.putRemoteTextFile(
+          runtime.proxyUrl,
+          runtime.proxyToken,
+          'root/.ipython/profile_default/startup/00_tts.py',
+          hookCode
+        );
+        this.startKernel(runtime.proxyUrl, runtime.proxyToken);
 
-      const msg = `已点火启动 Colab (${runtime.endpoint}, ${runtime.accelerator})，任务数 ${itemCount}`;
-      Utils.logEnd(taskName, { count: itemCount, message: msg });
-      return { triggered: true, jobId: jobId, endpoint: runtime.endpoint, accelerator: runtime.accelerator, pending: itemCount };
-    } catch (error) {
-      if (runtime && runtime.endpoint) {
-        try {
-          this.unassignRuntime(accessToken, runtime.endpoint);
-        } catch (cleanupErr) {
-          Utils.logError(cleanupErr, '点火失败后清理 Colab 实例');
+        const msg = `已点火启动 Colab (${runtime.endpoint}, ${runtime.accelerator})，任务数 ${itemCount}`;
+        Utils.logEnd(taskName, { count: itemCount, message: msg });
+        return { triggered: true, jobId: jobId, endpoint: runtime.endpoint, accelerator: runtime.accelerator, pending: itemCount };
+      } catch (error) {
+        if (runtime && runtime.endpoint) {
+          try {
+            this.unassignRuntime(accessToken, runtime.endpoint);
+          } catch (cleanupErr) {
+            Utils.logError(cleanupErr, '点火失败后清理 Colab 实例');
+          }
         }
+        CacheService.getScriptCache().remove(NEWS_TTS_COLAB_CONFIG.cachePrefix + jobId);
+        if (attempt < maxIgnitionAttempts) {
+          this.logEvent('Colab整机点火重试', {
+            taskName: taskName,
+            attempt: attempt,
+            maxAttempts: maxIgnitionAttempts,
+            error: String((error && error.message) || error).substring(0, 240)
+          });
+          if (ignitionRetryDelayMs > 0) {
+            Utilities.sleep(ignitionRetryDelayMs);
+          }
+          continue;
+        }
+        Utils.logError(error, taskName);
+        throw error;
       }
-      CacheService.getScriptCache().remove(NEWS_TTS_COLAB_CONFIG.cachePrefix + jobId);
-      Utils.logError(error, taskName);
-      throw error;
     }
   },
 
