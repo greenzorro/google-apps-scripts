@@ -21,7 +21,7 @@
   - 自动排除体育、军事、娱乐类新闻
   - 政治新闻中排除日本、韩国、台湾内部政治新闻（与其他国家无关联），排除国家公职人员或国企/事业单位高管贪污腐败违纪处置报道，以及国家工作人员常规职务任免与人事调动
   - 科技新闻中排除仅介绍某款具体电子产品/软件/汽车参数且不涉及商业形势、技术趋势或社会现象的文章，以及关于电子游戏或以电子游戏为主业公司的报道
-- **跨服务商兜底**：分类兜底链 Gemini(4-hydrogen) → Gemini(flash) → Groq(qwen3.8-27b) → OpenCode Go(deepseek-v4.1-flash)；总结链 Gemini lite → Groq(gpt-oss-120b) → OpenCode Go(deepseek-v4.1-flash)；单个模型不可用时自动切换
+- **跨服务商兜底**：分类兜底链 Gemini(helium) → Gemini(flash) → Groq(qwen3.8-27b) → OpenCode Go(deepseek-v4.1-flash)；总结链 Gemini lite → Groq(gpt-oss-120b) → OpenCode Go(deepseek-v4.1-flash)；单个模型不可用时自动切换
 - **运行内熔断**：同一次脚本执行中，429错误会跳过对应模型60秒，502/503/504错误会跳过15秒，401/403错误会停用该模型
 - **快速失败策略**：明确的HTTP错误会跳过当前模型后续重试，避免在不可用模型上消耗执行时间
 
@@ -154,7 +154,7 @@ decision 层把 `AI_CLASSIFICATION_PROMPT` 整段作为共享 `input`，另问�
 
 ```javascript
 const AI_CLASSIFICATION_MODELS = [
-  { provider: 'gemini', model: 'gemini-4-hydrogen' },
+  { provider: 'gemini', model: 'gemini-helium' },
   { provider: 'gemini', model: 'gemini-flash-latest' },
   { provider: 'groq', model: 'qwen/qwen3.8-27b' },
   { provider: 'opencode', model: 'deepseek-v4.1-flash', plan: 'go' }

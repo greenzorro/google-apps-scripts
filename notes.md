@@ -212,7 +212,7 @@ GAS 同一项目中的所有 `.js` 文件共享全局作用域。按能力拆分
 ### 5.7 `src/scripts/news-feed.js`
 
 - 入口函数：`processNewsFeedGroup1()`、`processNewsFeedGroup2()`、`processNewsFeedGroup3()`、`processNewsFeedGroup4()`（均委托给 `processNewsFeedsByGroup(groupNumber)`）。
-- 分类采用两层架构：`AI_DECISION_CONFIG.mode === 'primary'` 时优先走 `gemini-decision-2` 闭合集一次判定类别（9 类，定义于 `AI_CATEGORY_CRITERIA`）与保存标记；不可用或报错时回落生成链 `AI_CLASSIFICATION_MODELS`（`gemini-4-hydrogen` → `gemini-flash-latest` → `qwen/qwen3.8-27b` → `deepseek-v4.1-flash`（OpenCode Go））。
+- 分类采用两层架构：`AI_DECISION_CONFIG.mode === 'primary'` 时优先走 `gemini-decision-2` 闭合集一次判定类别（9 类，定义于 `AI_CATEGORY_CRITERIA`）与保存标记；不可用或报错时回落生成链 `AI_CLASSIFICATION_MODELS`（`gemini-helium` → `gemini-flash-latest` → `qwen/qwen3.8-27b` → `deepseek-v4.1-flash`（OpenCode Go））。
 - 长文（> 500 字符）总结链为 `AI_SUMMARIZATION_MODELS`（`gemini-flash-lite-latest` → `openai/gpt-oss-120b` → `deepseek-v4.1-flash`（OpenCode Go））；< 30 字符丢弃；30–500 字符直接保留原文。
 - 运行内熔断状态保存在 `AI_MODEL_CIRCUIT_BREAKER`（单次执行期内对 429、502/503/504、401/403/400/404 做分级跳过或禁用）。详细规则与 XML/内容解析细节见 [news_feed.md](news_feed.md)。
 

@@ -75,12 +75,12 @@ const PERFORMANCE_CONFIG = {
 
 /**
  * AI分类兜底链配置
- * decision 层不可用时按顺序尝试 Gemini(4-hydrogen) → Gemini(flash) → Groq(qwen) → OpenCode Go(deepseek-v4.1-flash)。
+ * decision 层不可用时按顺序尝试 Gemini(helium) → Gemini(flash) → Groq(qwen) → OpenCode Go(deepseek-v4.1-flash)。
  */
 const AI_CLASSIFICATION_MODELS = [
   {
     provider: 'gemini',
-    model: 'gemini-4-hydrogen'
+    model: 'gemini-helium'
   },
   {
     provider: 'gemini',
