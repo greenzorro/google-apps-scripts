@@ -75,18 +75,13 @@ const PERFORMANCE_CONFIG = {
 
 /**
  * AI分类兜底链配置
- * decision 层不可用时按顺序尝试 Gemini(helium) → Groq(qwen) → OpenCode Go(deepseek-v4.1-flash)。
+ * decision 层不可用时按顺序尝试 Gemini(helium) → OpenCode Go(deepseek-v4.1-flash)。
  */
 const AI_CLASSIFICATION_MODELS = [
   {
     provider: 'gemini',
     model: 'gemini-helium',
     reasoningEffort: 'low'
-  },
-  {
-    provider: 'groq',
-    model: 'qwen/qwen3.8-27b',
-    reasoningEffort: 'none'
   },
   {
     provider: 'opencode',
@@ -108,8 +103,8 @@ const AI_SUMMARIZATION_MODELS = [
   },
   {
     provider: 'groq',
-    model: 'openai/gpt-oss-120b',
-    reasoningEffort: 'low'
+    model: 'qwen/qwen3.8-27b',
+    reasoningEffort: 'none'
   },
   {
     provider: 'opencode',
