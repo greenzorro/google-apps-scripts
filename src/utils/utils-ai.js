@@ -98,6 +98,29 @@ const UtilsAI = {
     throw lastError || new Error(`${context}失败`);
   },
 
+  GEMINI_REASONING_EFFORTS: ['minimal', 'low', 'medium', 'high', 'xhigh'],
+  STANDARD_REASONING_EFFORTS: ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
+
+  /**
+   * 校验并规范化推理深度档位
+   * @param {*} reasoningEffort - 推理深度档位
+   * @param {Array<string>} allowed - 允许的档位列表
+   * @returns {(string|undefined)} 规范化后的小写档位；未传入时返回 undefined
+   */
+  normalizeReasoningEffort: function(reasoningEffort, allowed) {
+    if (reasoningEffort === undefined || reasoningEffort === null) {
+      return undefined;
+    }
+    if (typeof reasoningEffort !== 'string' || !reasoningEffort.trim()) {
+      throw new Error(`reasoningEffort 必须是非空字符串，支持: ${allowed.join(' / ')}`);
+    }
+    const normalized = reasoningEffort.trim().toLowerCase();
+    if (allowed.indexOf(normalized) === -1) {
+      throw new Error(`不支持的 reasoningEffort: ${reasoningEffort}（仅支持 ${allowed.join(' / ')}）`);
+    }
+    return normalized;
+  },
+
   /**
    * 过滤掉值为undefined的字段
    * @param {Object} source - 原始对象
@@ -326,6 +349,7 @@ const UtilsAI = {
   /**
    * 向Google Gemini API发送请求并获取AI回复
    * @param {Object} options - 调用参数
+   * @param {string} [options.reasoningEffort] - 推理深度档位（'minimal' | 'low' | 'medium' | 'high' | 'xhigh'，大小写不敏感；也支持写在 options.gemini.reasoningEffort）
    * @returns {string} AI的回复内容
    */
   askGemini: function(options) {
@@ -345,6 +369,14 @@ const UtilsAI = {
     if (!apiKey) {
       throw new Error('未配置 GEMINI_API_KEY');
     }
+
+    const rawEffort = config.reasoningEffort !== undefined && config.reasoningEffort !== null
+      ? config.reasoningEffort
+      : config.gemini.reasoningEffort;
+    const normalizedEffort = this.normalizeReasoningEffort(rawEffort, this.GEMINI_REASONING_EFFORTS);
+    const thinkingConfig = normalizedEffort !== undefined
+      ? Object.assign({}, config.gemini.thinkingConfig || {}, { thinkingLevel: normalizedEffort.toUpperCase() })
+      : config.gemini.thinkingConfig;
 
     this.sleepIfNeeded(config.delaySeconds);
 
@@ -366,7 +398,7 @@ const UtilsAI = {
       responseJsonSchema: config.gemini.responseJsonSchema,
       responseLogprobs: config.gemini.responseLogprobs,
       logprobs: config.gemini.logprobs,
-      thinkingConfig: config.gemini.thinkingConfig
+      thinkingConfig: thinkingConfig
     });
 
     Object.assign(generationConfig, this.buildGeminiResponseFormatConfig(config.responseFormat));
@@ -509,6 +541,7 @@ const UtilsAI = {
   /**
    * 向Deepseek API发送请求并获取AI回复
    * @param {Object} options - 调用参数
+   * @param {string} [options.reasoningEffort] - 推理深度档位（'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'，大小写不敏感；也支持写在 options.deepseek.reasoningEffort）
    * @returns {string} AI的回复内容
    */
   askDeepseek: function(options) {
@@ -524,6 +557,11 @@ const UtilsAI = {
     if (!apiKey) {
       throw new Error('未配置 DEEPSEEK_API_KEY');
     }
+
+    const rawEffort = config.reasoningEffort !== undefined && config.reasoningEffort !== null
+      ? config.reasoningEffort
+      : config.deepseek.reasoningEffort;
+    const normalizedEffort = this.normalizeReasoningEffort(rawEffort, this.STANDARD_REASONING_EFFORTS);
 
     this.sleepIfNeeded(config.delaySeconds);
 
@@ -543,6 +581,7 @@ const UtilsAI = {
         ? { type: config.responseFormat }
         : config.responseFormat,
       thinking: config.deepseek.thinking,
+      reasoning_effort: normalizedEffort,
       stream_options: config.deepseek.streamOptions,
       logprobs: config.deepseek.logprobs,
       top_logprobs: config.deepseek.topLogprobs
@@ -591,6 +630,7 @@ const UtilsAI = {
    * @param {string} [options.model='deepseek-v4.1-flash'] - 模型名称
    * @param {string} [options.plan='go'] - 订阅/通道类型（'go' | 'zen'）
    * @param {string} [options.sessionId] - 会话ID（对应 x-opencode-session 请求头）；默认自动生成 UUID
+   * @param {string} [options.reasoningEffort] - 推理深度档位（'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'，大小写不敏感；也支持写在 options.opencode.reasoningEffort）
    * @returns {string} AI的回复内容
    */
   askOpencode: function(options) {
@@ -615,6 +655,11 @@ const UtilsAI = {
       throw new Error(`不支持的 OpenCode plan: ${config.plan}（仅支持 go / zen）`);
     }
 
+    const rawEffort = config.reasoningEffort !== undefined && config.reasoningEffort !== null
+      ? config.reasoningEffort
+      : config.opencode.reasoningEffort;
+    const normalizedEffort = this.normalizeReasoningEffort(rawEffort, this.STANDARD_REASONING_EFFORTS);
+
     this.sleepIfNeeded(config.delaySeconds);
 
     const messages = this.buildOpenAIMessages(config);
@@ -632,7 +677,7 @@ const UtilsAI = {
         ? { type: config.responseFormat }
         : config.responseFormat,
       seed: config.seed,
-      reasoning_effort: config.opencode.reasoningEffort
+      reasoning_effort: normalizedEffort
     });
 
     const sessionId = config.sessionId || config.opencode.sessionId || Utilities.getUuid();

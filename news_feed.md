@@ -154,16 +154,15 @@ decision 层把 `AI_CLASSIFICATION_PROMPT` 整段作为共享 `input`，另问�
 
 ```javascript
 const AI_CLASSIFICATION_MODELS = [
-  { provider: 'gemini', model: 'gemini-helium' },
-  { provider: 'gemini', model: 'gemini-flash-latest' },
-  { provider: 'groq', model: 'qwen/qwen3.8-27b' },
-  { provider: 'opencode', model: 'deepseek-v4.1-flash', plan: 'go' }
+  { provider: 'gemini', model: 'gemini-helium', reasoningEffort: 'low' },
+  { provider: 'groq', model: 'qwen/qwen3.8-27b', reasoningEffort: 'none' },
+  { provider: 'opencode', model: 'deepseek-v4.1-flash', plan: 'go', reasoningEffort: 'low' }
 ];
 
 const AI_SUMMARIZATION_MODELS = [
-  { provider: 'gemini', model: 'gemini-flash-lite-latest' },
-  { provider: 'groq', model: 'openai/gpt-oss-120b' },
-  { provider: 'opencode', model: 'deepseek-v4.1-flash', plan: 'go' }
+  { provider: 'gemini', model: 'gemini-3.5-flash-lite', reasoningEffort: 'minimal' },
+  { provider: 'groq', model: 'openai/gpt-oss-120b', reasoningEffort: 'low' },
+  { provider: 'opencode', model: 'deepseek-v4.1-flash', plan: 'go', reasoningEffort: 'none' }
 ];
 ```
 
@@ -173,9 +172,8 @@ const AI_SUMMARIZATION_MODELS = [
 - decision 层成功即采用其结论，不再调用生成链。
 - 生成链中每个模型最多尝试2次。
 - 分类重试间隔为1秒，总结重试间隔为2秒。
-- 分类链中的 Gemini、OpenCode Go 不单独传参，沿用 `UtilsAI.askGemini` / `askOpencode` 的默认值（`temperature: 0.7`、`maxTokens: 8192`）。
-- 分类链中的 Groq（`qwen/qwen3.8-27b`）固定 `reasoningEffort: 'none'`、`maxTokens: 64`，关闭思考以降低 TPM 消耗。
-- 总结链默认 `temperature: 0.2`、`maxTokens: 512`（OpenCode Go 的 `deepseek-v4.1-flash` 因含推理 token，会按 `Math.max(maxTokens, 2048)` 保底）。
+- 分类链默认沿用 `UtilsAI` 的 `temperature: 0.7`、`maxTokens: 8192`，推理档位为：`gemini-helium` `low`、Groq `qwen/qwen3.8-27b` `none`（另固定 `maxTokens: 64` 以降低 TPM 消耗）、OpenCode Go `deepseek-v4.1-flash` `low`。
+- 总结链默认 `temperature: 0.2`、`maxTokens: 512`，推理档位为：`gemini-3.5-flash-lite` `minimal`、Groq `openai/gpt-oss-120b` `low`、OpenCode Go `deepseek-v4.1-flash` `none`（OpenCode Go 仅在未关闭推理时按 `Math.max(maxTokens, 2048)` 保底）。
 - `429` 将对应模型临时跳过60秒。
 - `502`、`503`、`504` 将对应模型临时跳过15秒。
 - `401`、`403` 将对应模型在本次脚本执行内停用。

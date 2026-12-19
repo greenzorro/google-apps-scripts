@@ -158,6 +158,10 @@ GAS 同一项目中的所有 `.js` 文件共享全局作用域。按能力拆分
   - `askDeepseek(options)`：默认模型 `deepseek-flash`
   - `askOpencode(options)`：默认模型 `deepseek-v4.1-flash`，支持 `plan: 'go' | 'zen'`（官方端点），自动通过 `Utilities.getUuid()` 注入 `x-opencode-session`（支持 `sessionId` 透传）
   - `askGroq(options)`：默认模型 `openai/gpt-oss-120b`
+- **推理深度控制**：
+  - `askGemini` 支持顶层 `reasoningEffort`（或 `gemini.reasoningEffort`，档位 `minimal`/`low`/`medium`/`high`/`xhigh`，大小写不敏感，映射至 `generationConfig.thinkingConfig.thinkingLevel`）
+  - `askDeepseek` 与 `askOpencode` 支持顶层 `reasoningEffort`（或对应 provider 子对象中的 `reasoningEffort`，档位 `none`/`minimal`/`low`/`medium`/`high`/`xhigh`/`max`，映射至 `reasoning_effort`）
+  - 未传时省略相应字段沿用服务端默认；非法值在发请求前抛错。`askGroq` 沿用 `groq.reasoningEffort` 等原生字段，`askGeminiDecision` 不接受推理深度参数
 - **闭合集判定接口**：
   - `askGeminiDecision(options)`：请求 `v1beta/decisions` 端点（默认模型 `gemini-decision-2`），对同一段 `input` 批量回答 `noul` / `choice` / `score` 问题，返回 `{ answers, usage }`（输出 token 恒为 0）。
   - **关键约束**：该端点仅接受 `model`、`input`、`questions`；携带 `safetySettings` 或 `generationConfig` 会触发 `400 unknown parameter`。
@@ -212,8 +216,8 @@ GAS 同一项目中的所有 `.js` 文件共享全局作用域。按能力拆分
 ### 5.7 `src/scripts/news-feed.js`
 
 - 入口函数：`processNewsFeedGroup1()`、`processNewsFeedGroup2()`、`processNewsFeedGroup3()`、`processNewsFeedGroup4()`（均委托给 `processNewsFeedsByGroup(groupNumber)`）。
-- 分类采用两层架构：`AI_DECISION_CONFIG.mode === 'primary'` 时优先走 `gemini-decision-2` 闭合集一次判定类别（9 类，定义于 `AI_CATEGORY_CRITERIA`）与保存标记；不可用或报错时回落生成链 `AI_CLASSIFICATION_MODELS`（`gemini-helium` → `gemini-flash-latest` → `qwen/qwen3.8-27b` → `deepseek-v4.1-flash`（OpenCode Go））。
-- 长文（> 500 字符）总结链为 `AI_SUMMARIZATION_MODELS`（`gemini-flash-lite-latest` → `openai/gpt-oss-120b` → `deepseek-v4.1-flash`（OpenCode Go））；< 30 字符丢弃；30–500 字符直接保留原文。
+- 分类采用两层架构：`AI_DECISION_CONFIG.mode === 'primary'` 时优先走 `gemini-decision-2` 闭合集一次判定类别（9 类，定义于 `AI_CATEGORY_CRITERIA`）与保存标记；不可用或报错时回落生成链 `AI_CLASSIFICATION_MODELS`（`gemini-helium`（`low`） → `qwen/qwen3.8-27b`（`none`） → `deepseek-v4.1-flash`（OpenCode Go, `low`））。
+- 长文（> 500 字符）总结链为 `AI_SUMMARIZATION_MODELS`（`gemini-3.5-flash-lite`（`minimal`） → `openai/gpt-oss-120b`（`low`） → `deepseek-v4.1-flash`（OpenCode Go, `none`））；< 30 字符丢弃；30–500 字符直接保留原文。
 - 运行内熔断状态保存在 `AI_MODEL_CIRCUIT_BREAKER`（单次执行期内对 429、502/503/504、401/403/400/404 做分级跳过或禁用）。详细规则与 XML/内容解析细节见 [news_feed.md](news_feed.md)。
 
 ### 5.8 `src/scripts/news-tts-colab.js` 与 `colab/`

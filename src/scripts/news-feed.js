@@ -75,25 +75,24 @@ const PERFORMANCE_CONFIG = {
 
 /**
  * AI分类兜底链配置
- * decision 层不可用时按顺序尝试 Gemini(helium) → Gemini(flash) → Groq(qwen) → OpenCode Go(deepseek-v4.1-flash)。
+ * decision 层不可用时按顺序尝试 Gemini(helium) → Groq(qwen) → OpenCode Go(deepseek-v4.1-flash)。
  */
 const AI_CLASSIFICATION_MODELS = [
   {
     provider: 'gemini',
-    model: 'gemini-helium'
-  },
-  {
-    provider: 'gemini',
-    model: 'gemini-flash-latest'
+    model: 'gemini-helium',
+    reasoningEffort: 'low'
   },
   {
     provider: 'groq',
-    model: 'qwen/qwen3.8-27b'
+    model: 'qwen/qwen3.8-27b',
+    reasoningEffort: 'none'
   },
   {
     provider: 'opencode',
     model: 'deepseek-v4.1-flash',
-    plan: 'go'
+    plan: 'go',
+    reasoningEffort: 'low'
   }
 ];
 
@@ -104,16 +103,19 @@ const AI_CLASSIFICATION_MODELS = [
 const AI_SUMMARIZATION_MODELS = [
   {
     provider: 'gemini',
-    model: 'gemini-flash-lite-latest'
+    model: 'gemini-3.5-flash-lite',
+    reasoningEffort: 'minimal'
   },
   {
     provider: 'groq',
-    model: 'openai/gpt-oss-120b'
+    model: 'openai/gpt-oss-120b',
+    reasoningEffort: 'low'
   },
   {
     provider: 'opencode',
     model: 'deepseek-v4.1-flash',
-    plan: 'go'
+    plan: 'go',
+    reasoningEffort: 'none'
   }
 ];
 
@@ -862,7 +864,9 @@ const NewsUtils = {
           if (typeof UtilsAI.askGemini !== 'function') {
             throw new Error('UtilsAI.askGemini 不可用');
           }
-          return UtilsAI.askGemini(options);
+          return UtilsAI.askGemini(Object.assign({}, options, {
+            reasoningEffort: modelConfig.reasoningEffort
+          }));
         }
 
         if (modelConfig.provider === 'groq') {
@@ -873,7 +877,7 @@ const NewsUtils = {
           return UtilsAI.askGroq(Object.assign({}, options, {
             maxTokens: 64,
             groq: {
-              reasoningEffort: 'none'
+              reasoningEffort: modelConfig.reasoningEffort || 'none'
             }
           }));
         }
@@ -883,7 +887,8 @@ const NewsUtils = {
             throw new Error('UtilsAI.askOpencode 不可用');
           }
           return UtilsAI.askOpencode(Object.assign({}, options, {
-            plan: modelConfig.plan || 'go'
+            plan: modelConfig.plan || 'go',
+            reasoningEffort: modelConfig.reasoningEffort
           }));
         }
 
@@ -891,7 +896,9 @@ const NewsUtils = {
           if (typeof UtilsAI.askDeepseek !== 'function') {
             throw new Error('UtilsAI.askDeepseek 不可用');
           }
-          return UtilsAI.askDeepseek(options);
+          return UtilsAI.askDeepseek(Object.assign({}, options, {
+            reasoningEffort: modelConfig.reasoningEffort
+          }));
         }
 
         throw new Error(`不支持的AI分类provider: ${modelConfig.provider}`);
@@ -991,14 +998,19 @@ const NewsUtils = {
           if (typeof UtilsAI.askGemini !== 'function') {
             throw new Error('UtilsAI.askGemini 不可用');
           }
-          return UtilsAI.askGemini(options);
+          return UtilsAI.askGemini(Object.assign({}, options, {
+            reasoningEffort: modelConfig.reasoningEffort
+          }));
         }
 
         if (modelConfig.provider === 'groq') {
           if (typeof UtilsAI.askGroq !== 'function') {
             throw new Error('UtilsAI.askGroq 不可用');
           }
-          return UtilsAI.askGroq(options);
+          const groqOptions = modelConfig.reasoningEffort
+            ? { groq: { reasoningEffort: modelConfig.reasoningEffort } }
+            : {};
+          return UtilsAI.askGroq(Object.assign({}, options, groqOptions));
         }
 
         if (modelConfig.provider === 'opencode') {
@@ -1007,7 +1019,10 @@ const NewsUtils = {
           }
           return UtilsAI.askOpencode(Object.assign({}, options, {
             plan: modelConfig.plan || 'go',
-            maxTokens: Math.max(options.maxTokens || 0, 2048)
+            reasoningEffort: modelConfig.reasoningEffort,
+            maxTokens: modelConfig.reasoningEffort === 'none'
+              ? options.maxTokens
+              : Math.max(options.maxTokens || 0, 2048)
           }));
         }
 
@@ -1015,7 +1030,9 @@ const NewsUtils = {
           if (typeof UtilsAI.askDeepseek !== 'function') {
             throw new Error('UtilsAI.askDeepseek 不可用');
           }
-          return UtilsAI.askDeepseek(options);
+          return UtilsAI.askDeepseek(Object.assign({}, options, {
+            reasoningEffort: modelConfig.reasoningEffort
+          }));
         }
 
         throw new Error(`不支持的AI总结provider: ${modelConfig.provider}`);
