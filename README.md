@@ -19,6 +19,61 @@ Your local agent pushes and deploys the scripts with `clasp`; you decide which c
 | **Colab Bypass News TTS** | `src/scripts/news-tts-colab.js` | `triggerNewsTtsColab`, `doPost` | Web App deployment + `COLAB_CLIENT_ID`, `COLAB_CLIENT_SECRET`, `COLAB_REFRESH_TOKEN`, `NEWS_TTS_WEBAPP_URL` |
 | **AI Smoke Test** | `src/scripts/demo-models.js` | `testAllAIServices` | Configured AI API keys |
 
+## RSS News & Dual-Track TTS Pipeline
+
+```mermaid
+flowchart TB
+    subgraph TRIG["Scheduled Triggers (Apps Script)"]
+        direction LR
+        T1["Staggered Groups<br/>RSS Collection"]:::trig
+        T2["Follow-up Trigger<br/>TTS Synthesis"]:::trig
+        T3["Scheduled Cleanup<br/>Expired News"]:::clean
+    end
+
+    subgraph FEED["RSS Fetch & AI Summary"]
+        direction LR
+        F1["Fetch RSS Feeds<br/>Dedupe & Length Filter"]:::feed
+        F2["AI Filter & Summarize<br/>Multi-Model Fallback"]:::feed
+        F1 --> F2
+    end
+
+    subgraph DRIVE["Google Drive Dual-Track"]
+        direction LR
+        D1["Text Digests<br/>text/"]:::store
+        D2["Podcast Audio<br/>audio/"]:::store
+    end
+
+    subgraph TTS["Colab GPU Bypass TTS"]
+        direction LR
+        C1["Pull Pending Digests<br/>On-Demand GPU · Auto Fallback"]:::tts
+        C2["Batch Synthesize Audio<br/>Web App Callback (Zero Drive Scope)"]:::tts
+        C1 --> C2
+    end
+
+    READ["Dual-Track Consumption<br/>Listen on Commute · Skim Text"]:::use
+
+    T1 --> F1
+    F2 -->|"Write digest"| D1
+    T2 --> C1
+    D1 -.->|"Pending"| C1
+    C2 -->|"Callback save"| D2
+    D1 --> READ
+    D2 --> READ
+    T3 -.->|"Move to Trash"| DRIVE
+
+    classDef trig fill:#eef2ff,stroke:#6366f1,color:#1e1b4b,stroke-width:1.5px;
+    classDef clean fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-width:1.3px,stroke-dasharray: 4 3;
+    classDef feed fill:#ecfdf5,stroke:#10b981,color:#064e3b,stroke-width:1.5px;
+    classDef store fill:#fef3c7,stroke:#d97706,color:#451a03,stroke-width:1.8px;
+    classDef tts fill:#fff7ed,stroke:#f97316,color:#431407,stroke-width:1.5px;
+    classDef use fill:#f5f3ff,stroke:#7c3aed,color:#2e1065,stroke-width:1.8px;
+
+    style TRIG fill:#f8fafc,stroke:#cbd5e1,color:#0f172a
+    style FEED fill:#f0fdf4,stroke:#a7f3d0,color:#064e3b
+    style DRIVE fill:#fffbeb,stroke:#fcd34d,color:#451a03
+    style TTS fill:#fffaf5,stroke:#fdba74,color:#431407
+```
+
 ## Day-to-day configuration
 
 Once deployed, day-to-day setup happens inside the Apps Script editor and Google Workspace:

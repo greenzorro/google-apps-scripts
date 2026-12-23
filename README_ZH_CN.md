@@ -19,6 +19,61 @@
 | **Colab 旁路新闻 TTS** | `src/scripts/news-tts-colab.js` | `triggerNewsTtsColab`、`doPost` | 部署为 Web App，并配置 `COLAB_CLIENT_ID`、`COLAB_CLIENT_SECRET`、`COLAB_REFRESH_TOKEN`、`NEWS_TTS_WEBAPP_URL` |
 | **AI 连通性测试** | `src/scripts/demo-models.js` | `testAllAIServices` | 已配置的 AI 服务 API Key |
 
+## RSS 新闻与双轨 TTS 流程
+
+```mermaid
+flowchart TB
+    subgraph TRIG["定时触发（Google Apps Script）"]
+        direction LR
+        T1["分组错峰触发<br/>RSS 采集任务"]:::trig
+        T2["顺次触发<br/>TTS 语音合成"]:::trig
+        T3["定时清理<br/>过期旧新闻"]:::clean
+    end
+
+    subgraph FEED["采集与 AI 筛选总结"]
+        direction LR
+        F1["抓取多路 RSS<br/>去重与长度过滤"]:::feed
+        F2["AI 筛选分类与提炼摘要<br/>多模型自动容灾"]:::feed
+        F1 --> F2
+    end
+
+    subgraph DRIVE["Google Drive 双轨存储"]
+        direction LR
+        D1["纯文本简报<br/>text/"]:::store
+        D2["语音播客<br/>audio/"]:::store
+    end
+
+    subgraph TTS["Colab GPU 旁路合成"]
+        direction LR
+        C1["读取待合成简报<br/>按需拉起 GPU · 自动降级"]:::tts
+        C2["批量合成语音<br/>Web App 回调落盘（零 Drive 授权）"]:::tts
+        C1 --> C2
+    end
+
+    READ["双轨随时消费<br/>通勤听音频 · 有空看简报"]:::use
+
+    T1 --> F1
+    F2 -->|"写入简报"| D1
+    T2 --> C1
+    D1 -.->|"待合成"| C1
+    C2 -->|"回调回传"| D2
+    D1 --> READ
+    D2 --> READ
+    T3 -.->|"移至回收站"| DRIVE
+
+    classDef trig fill:#eef2ff,stroke:#6366f1,color:#1e1b4b,stroke-width:1.5px;
+    classDef clean fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-width:1.3px,stroke-dasharray: 4 3;
+    classDef feed fill:#ecfdf5,stroke:#10b981,color:#064e3b,stroke-width:1.5px;
+    classDef store fill:#fef3c7,stroke:#d97706,color:#451a03,stroke-width:1.8px;
+    classDef tts fill:#fff7ed,stroke:#f97316,color:#431407,stroke-width:1.5px;
+    classDef use fill:#f5f3ff,stroke:#7c3aed,color:#2e1065,stroke-width:1.8px;
+
+    style TRIG fill:#f8fafc,stroke:#cbd5e1,color:#0f172a
+    style FEED fill:#f0fdf4,stroke:#a7f3d0,color:#064e3b
+    style DRIVE fill:#fffbeb,stroke:#fcd34d,color:#451a03
+    style TTS fill:#fffaf5,stroke:#fdba74,color:#431407
+```
+
 ## 日常使用与配置
 
 完成部署后，日常配置都在 Google Apps Script 编辑器与 Google Workspace 内进行：
